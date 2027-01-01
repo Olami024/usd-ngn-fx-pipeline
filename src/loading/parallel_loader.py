@@ -88,7 +88,7 @@ def load_parallel_rates(processed_file):
     # Convert missing CSV values to Python None.
     df = df.astype(object).where(pd.notna(df), None)
 
-    insert_query = text("""
+    insert_query = text("""git
         WITH incoming AS (
             SELECT
                 CAST(:source AS VARCHAR(100)) AS source,
