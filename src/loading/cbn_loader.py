@@ -54,6 +54,18 @@ def load_cbn_rates(processed_file):
     ).dt.date
     
     insert_query = text("""
+        WITH incoming AS (
+            SELECT
+                CAST(:source AS VARCHAR(100)) AS source,
+                CAST(:market_type AS VARCHAR(20)) AS market_type,
+                CAST(:base_currency AS CHAR(3)) AS base_currency,
+                CAST(:quote_currency AS CHAR(3)) AS quote_currency,
+                CAST(:rate_type AS VARCHAR(30)) AS rate_type,
+                CAST(:rate AS NUMERIC(18,6)) AS rate,
+                CAST(:observation_date AS DATE) AS observation_date,
+                CAST(:source_record_id AS VARCHAR(100)) AS source_record_id,
+                CAST(:source_url AS TEXT) AS source_url
+        )
         INSERT INTO fx_rates (
             source,
             market_type,
@@ -66,24 +78,25 @@ def load_cbn_rates(processed_file):
             source_url
         )
         SELECT
-            :source,
-            :market_type,
-            :base_currency,
-            :quote_currency,
-            :rate_type,
-            :rate,
-            :observation_date,
-            :source_record_id,
-            :source_url
+            incoming.source,
+            incoming.market_type,
+            incoming.base_currency,
+            incoming.quote_currency,
+            incoming.rate_type,
+            incoming.rate,
+            incoming.observation_date,
+            incoming.source_record_id,
+            incoming.source_url
+        FROM incoming
         WHERE NOT EXISTS (
             SELECT 1
             FROM fx_rates existing
-            WHERE existing.source = :source
-              AND existing.market_type = :market_type
-              AND existing.base_currency = :base_currency
-              AND existing.quote_currency = :quote_currency
-              AND existing.rate_type = :rate_type
-              AND existing.observation_date = :observation_date
+            WHERE existing.source = incoming.source
+              AND existing.market_type = incoming.market_type
+              AND existing.base_currency = incoming.base_currency
+              AND existing.quote_currency = incoming.quote_currency
+              AND existing.rate_type = incoming.rate_type
+              AND existing.observation_date = incoming.observation_date
         )
         """)
         
