@@ -7,22 +7,36 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 
 
-# Locate the project root and load its .env file.
+# Locate the project root and load local environment variables.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = PROJECT_ROOT / ".env"
 
 load_dotenv(ENV_FILE)
 
 
+def get_setting(name):
+    """Read settings from environment variables or Streamlit Secrets."""
+    value = os.getenv(name)
+
+    if value:
+        return value
+
+    try:
+        import streamlit as st
+        return st.secrets.get(name)
+    except Exception:
+        return None
+
+
 # Read database configuration.
-DB_HOST = os.getenv("DB_HOST")
-DB_PORT = os.getenv("DB_PORT")
-DB_NAME = os.getenv("DB_NAME")
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_HOST = get_setting("DB_HOST")
+DB_PORT = get_setting("DB_PORT")
+DB_NAME = get_setting("DB_NAME")
+DB_USER = get_setting("DB_USER")
+DB_PASSWORD = get_setting("DB_PASSWORD")
 
 
-# Ensure all required settings are available.
+# Validate required settings.
 required_settings = {
     "DB_HOST": DB_HOST,
     "DB_PORT": DB_PORT,
@@ -38,11 +52,12 @@ missing_settings = [
 
 if missing_settings:
     raise RuntimeError(
-        f"Missing database settings in .env: {', '.join(missing_settings)}"
+        f"Missing database settings: {', '.join(missing_settings)}. "
+        "Configure your .env file or Streamlit Secrets."
     )
 
 
-# Build the connection URL safely.
+# Build the database connection URL safely.
 DATABASE_URL = URL.create(
     drivername="postgresql+psycopg",
     username=DB_USER,
@@ -59,8 +74,9 @@ engine = create_engine(
     pool_pre_ping=True,
 )
 
+
 def test_connection():
-    """Test the PostgreSQL connection and return database identity."""
+    """Test PostgreSQL connection and return database identity."""
     with engine.connect() as connection:
         result = connection.execute(
             text("SELECT current_database(), current_user;")
