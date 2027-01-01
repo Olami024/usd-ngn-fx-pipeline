@@ -52,7 +52,7 @@ def load_cbn_rates(processed_file):
     df["observation_date"] = pd.to_datetime(
         df["observation_date"]
     ).dt.date
-
+    
     insert_query = text("""
         INSERT INTO fx_rates (
             source,
@@ -65,7 +65,7 @@ def load_cbn_rates(processed_file):
             source_record_id,
             source_url
         )
-        VALUES (
+        SELECT
             :source,
             :market_type,
             :base_currency,
@@ -75,11 +75,18 @@ def load_cbn_rates(processed_file):
             :observation_date,
             :source_record_id,
             :source_url
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM fx_rates existing
+            WHERE existing.source = :source
+              AND existing.market_type = :market_type
+              AND existing.base_currency = :base_currency
+              AND existing.quote_currency = :quote_currency
+              AND existing.rate_type = :rate_type
+              AND existing.observation_date = :observation_date
         )
-        ON CONFLICT ON CONSTRAINT uq_fx_rates_observation
-        DO NOTHING
-    """)
-    
+        """)
+        
     records = df.to_dict(orient="records")
 
     with engine.begin() as connection:
